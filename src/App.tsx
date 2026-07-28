@@ -92,6 +92,29 @@ function ResultsCard({ results, metric }: { results: ModelResult[]; metric: stri
     </div>
   );
 }
+function FinalMetricsCard({ metrics }: { metrics: Record<string, number> }) {
+  const labels: Record<string, string> = {
+    accuracy: "Accuracy", precision: "Precision", recall: "Recall",
+    f1: "F1 Score", roc_auc: "ROC-AUC",
+  };
+  return (
+    <div style={{ display: "flex", gap: "10px", flexWrap: "wrap", marginTop: "12px" }}>
+      {Object.entries(metrics).map(([key, value]) => (
+        <div key={key} style={{
+          background: "#fff7ed", border: "1px solid #fed7aa", borderRadius: "10px",
+          padding: "10px 14px", minWidth: "90px", textAlign: "center" as const,
+        }}>
+          <div style={{ fontSize: "11px", color: "#a3a3a3", textTransform: "uppercase" as const, fontWeight: 600 }}>
+            {labels[key] ?? key}
+          </div>
+          <div style={{ fontFamily: "monospace", fontSize: "18px", fontWeight: 700, color: "#171717" }}>
+            {value.toFixed(3)}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
 
 // ── main ───────────────────────────────────────────────────────────────────
 export default function App() {
@@ -99,8 +122,8 @@ export default function App() {
   const [file, setFile] = useState<File | null>(null);
   const [targetCol, setTargetCol] = useState("Churn");
   const [selectedModels, setSelectedModels] = useState(["logistic_regression", "random_forest"]);
-  const [trials, setTrials] = useState(15);
-  const [folds, setFolds] = useState(5);
+  const [trials, setTrials] = useState(8);
+  const [folds, setFolds] = useState(3);
   const [metric, setMetric] = useState<Metric>("roc_auc");
   const [running, setRunning] = useState(false);
   const [progressPct, setProgressPct] = useState(0);
@@ -143,7 +166,11 @@ export default function App() {
   };
 
   const toggleModel = (id: string) => {
-    setSelectedModels(prev => prev.includes(id) ? prev.filter(m => m !== id) : [...prev, id]);
+    setSelectedModels(prev => {
+      if (prev.includes(id)) return prev.filter(m => m !== id);
+      if (prev.length >= 2) return prev; // demo instance caps at 2 models per run
+      return [...prev, id];
+    });
   };
 
   const runAutoML = async () => {
@@ -202,7 +229,12 @@ export default function App() {
 
       setMessages(prev => [...prev, {
         id: Date.now().toString(), role: "assistant", ts: new Date(),
-        content: <ResultsCard results={shaped} metric={metric} />,
+        content: (
+          <div>
+            <ResultsCard results={shaped} metric={metric} />
+            <FinalMetricsCard metrics={result.final_metrics} />
+          </div>
+        ),
       }]);
     } catch (err: any) {
       setRunning(false);
@@ -535,10 +567,10 @@ export default function App() {
                   <label style={{ fontSize: "12.5px", fontWeight: 500, color: "#525252" }}>Trials / model</label>
                   <div style={{ position: "relative", height: "20px", display: "flex", alignItems: "center" }}>
                     <div style={{ position: "absolute", inset: 0, height: "3px", top: "50%", transform: "translateY(-50%)", background: "#f0f0f0", borderRadius: "2px" }} />
-                    <div style={{ position: "absolute", left: 0, width: `${((trials - 5) / 45) * 100}%`, height: "3px", top: "50%", transform: "translateY(-50%)", background: "#f97316", borderRadius: "2px", transition: "width 0.05s" }} />
-                    <input type="range" min={5} max={50} value={trials} onChange={e => setTrials(+e.target.value)}
+                    <div style={{ position: "absolute", left: 0, width: `${((trials - 5) / 7) * 100}%`, height: "3px", top: "50%", transform: "translateY(-50%)", background: "#f97316", borderRadius: "2px", transition: "width 0.05s" }} />
+                    <input type="range" min={5} max={12} value={trials} onChange={e => setTrials(+e.target.value)}
                       style={{ position: "absolute", inset: 0, opacity: 0, cursor: "pointer", width: "100%" }} />
-                    <div style={{ position: "absolute", left: `calc(${((trials - 5) / 45) * 100}% - 8px)`, width: "16px", height: "16px", borderRadius: "50%", background: "#f97316", border: "2px solid #fff", boxShadow: "0 1px 4px rgba(249,115,22,0.4)", pointerEvents: "none", transition: "left 0.05s" }} />
+                    <div style={{ position: "absolute", left: `calc(${((trials - 5) / 7) * 100}% - 8px)`, width: "16px", height: "16px", borderRadius: "50%", background: "#f97316", border: "2px solid #fff", boxShadow: "0 1px 4px rgba(249,115,22,0.4)", pointerEvents: "none", transition: "left 0.05s" }} />
                   </div>
                   <span style={{ fontSize: "12px", fontWeight: 700, color: "#ea580c", minWidth: "24px", textAlign: "right" }}>{trials}</span>
                 </div>
@@ -548,10 +580,10 @@ export default function App() {
                   <label style={{ fontSize: "12.5px", fontWeight: 500, color: "#525252" }}>CV folds</label>
                   <div style={{ position: "relative", height: "20px", display: "flex", alignItems: "center" }}>
                     <div style={{ position: "absolute", inset: 0, height: "3px", top: "50%", transform: "translateY(-50%)", background: "#f0f0f0", borderRadius: "2px" }} />
-                    <div style={{ position: "absolute", left: 0, width: `${((folds - 2) / 8) * 100}%`, height: "3px", top: "50%", transform: "translateY(-50%)", background: "#f97316", borderRadius: "2px", transition: "width 0.05s" }} />
-                    <input type="range" min={2} max={10} value={folds} onChange={e => setFolds(+e.target.value)}
+                    <div style={{ position: "absolute", left: 0, width: `${((folds - 2) / 1) * 100}%`, height: "3px", top: "50%", transform: "translateY(-50%)", background: "#f97316", borderRadius: "2px", transition: "width 0.05s" }} />
+                    <input type="range" min={2} max={3} value={folds} onChange={e => setFolds(+e.target.value)}
                       style={{ position: "absolute", inset: 0, opacity: 0, cursor: "pointer", width: "100%" }} />
-                    <div style={{ position: "absolute", left: `calc(${((folds - 2) / 8) * 100}% - 8px)`, width: "16px", height: "16px", borderRadius: "50%", background: "#f97316", border: "2px solid #fff", boxShadow: "0 1px 4px rgba(249,115,22,0.4)", pointerEvents: "none", transition: "left 0.05s" }} />
+                    <div style={{ position: "absolute", left: `calc(${((folds - 2) / 1) * 100}% - 8px)`, width: "16px", height: "16px", borderRadius: "50%", background: "#f97316", border: "2px solid #fff", boxShadow: "0 1px 4px rgba(249,115,22,0.4)", pointerEvents: "none", transition: "left 0.05s" }} />
                   </div>
                   <span style={{ fontSize: "12px", fontWeight: 700, color: "#ea580c", minWidth: "24px", textAlign: "right" }}>{folds}</span>
                 </div>
