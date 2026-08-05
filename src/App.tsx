@@ -21,11 +21,6 @@ const METRICS: { id: Metric; label: string }[] = [
   { id: "recall", label: "Recall" },
 ];
 const API_BASE = "https://automl-framework.onrender.com";
-const MOCK_RESULTS: ModelResult[] = [
-  { name: "gradient_boosting", score: 0.8934, fit_time: "12.4s", params: { n_estimators: 180, max_depth: 5, lr: 0.08 } },
-  { name: "random_forest", score: 0.8721, fit_time: "8.1s", params: { n_estimators: 200, max_depth: 8 } },
-  { name: "logistic_regression", score: 0.8245, fit_time: "2.3s", params: { C: 0.8, solver: "lbfgs" } },
-];
 
 // ── icons ──────────────────────────────────────────────────────────────────
 const IC = {
@@ -120,7 +115,8 @@ function FinalMetricsCard({ metrics }: { metrics: Record<string, number> }) {
 export default function App() {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [file, setFile] = useState<File | null>(null);
-  const [targetCol, setTargetCol] = useState("Churn");
+  const [targetCol, setTargetCol] = useState("");
+  const [csvColumns, setCsvColumns] = useState<string[]>([]);
   const [selectedModels, setSelectedModels] = useState(["logistic_regression", "random_forest"]);
   const [trials, setTrials] = useState(8);
   const [folds, setFolds] = useState(3);
@@ -143,25 +139,22 @@ export default function App() {
   const handleFile = (f: File | null) => {
     if (!f) return;
     setFile(f);
+
+    // Read the real header row from the uploaded CSV, so the target-column
+    // dropdown reflects this dataset instead of a hardcoded placeholder list.
+    f.text().then(text => {
+      const firstLine = text.split(/\r?\n/)[0];
+      const headers = firstLine.split(",").map(h => h.trim().replace(/^"|"$/g, ""));
+      setCsvColumns(headers);
+      const guess =
+        headers.find(h => /^(churn|target|label|class|outcome|y)$/i.test(h)) ||
+        headers[headers.length - 1];
+      setTargetCol(guess);
+    });
+
     setMessages(prev => [...prev, {
-      id: Date.now().toString(), role: "user", ts: new Date(),
-      content: (
-        <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-          <span style={{ fontSize: "20px" }}>📄</span>
-          <div>
-            <p style={{ fontWeight: 600, fontSize: "13.5px" }}>{f.name}</p>
-            <p style={{ fontSize: "12px", color: "#737373" }}>{(f.size / 1024).toFixed(0)} KB · CSV</p>
-          </div>
-        </div>
-      ),
-    }, {
-      id: (Date.now() + 1).toString(), role: "assistant", ts: new Date(),
-      content: (
-        <p style={{ fontSize: "13.5px", lineHeight: 1.65 }}>
-          Got it — <strong>{f.name}</strong> is loaded. I detected columns including <em>CustomerID, Tenure, MonthlyCharges, Churn</em> and more.
-          Select your <strong>target column</strong> and hit <strong style={{ color: "#f97316" }}>Run AutoML</strong> whenever you're ready.
-        </p>
-      ),
+      id: Date.now().toString(), role: "assistant", ts: new Date(),
+      content: <p style={{ fontSize: "13.5px", lineHeight: 1.65 }}>Dataset <strong>{f.name}</strong> uploaded successfully.</p>,
     }]);
   };
 
@@ -232,7 +225,7 @@ export default function App() {
         content: (
           <div>
             <ResultsCard results={shaped} metric={metric} />
-            <FinalMetricsCard metrics={result.final_metrics} />
+            <FinalMetricsCard metrics={{ [metric]: result.final_metrics[metric] }} />
           </div>
         ),
       }]);
@@ -558,7 +551,7 @@ export default function App() {
                     fontSize: "12.5px", color: "#171717", cursor: "pointer",
                     outline: "none",
                   }}>
-                    {MOCK_COLS.map(c => <option key={c}>{c}</option>)}
+                    {(csvColumns.length ? csvColumns : MOCK_COLS).map(c => <option key={c}>{c}</option>)}
                   </select>
                 </div>
 
